@@ -27,6 +27,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { getCurrencyLabel } from '@/lib/currency'
+import { parseQuotaFromDollars, quotaUnitsToDollars } from '@/lib/format'
 import { ROLE } from '@/lib/roles'
 
 import { updateUserSettings } from '../../api'
@@ -53,6 +55,15 @@ function normalizeNotifyType(value: unknown): NotifyType {
     NOTIFICATION_VALUES.has(value as NotifyType)
     ? (value as NotifyType)
     : 'email'
+}
+
+/**
+ * Format a display amount for the threshold input: keep up to 4 decimals and
+ * drop trailing zeros so the value stays editable as a plain string.
+ */
+function formatThresholdInput(amount: number): string {
+  if (!Number.isFinite(amount)) return ''
+  return Number(amount.toFixed(4)).toString()
 }
 
 // ============================================================================
@@ -82,6 +93,9 @@ export function NotificationTab({ profile, onUpdate }: NotificationTabProps) {
     record_ip_log: false,
     upstream_model_update_notify_enabled: false,
   })
+  const [thresholdInput, setThresholdInput] = useState(() =>
+    formatThresholdInput(quotaUnitsToDollars(DEFAULT_QUOTA_WARNING_THRESHOLD))
+  )
 
   // Update form field helper
   const updateField = useCallback(
@@ -94,10 +108,11 @@ export function NotificationTab({ profile, onUpdate }: NotificationTabProps) {
   useEffect(() => {
     if (profile?.setting) {
       const parsed = parseUserSettings(profile.setting)
+      const quota =
+        parsed.quota_warning_threshold ?? DEFAULT_QUOTA_WARNING_THRESHOLD
       setSettings({
         notify_type: normalizeNotifyType(parsed.notify_type),
-        quota_warning_threshold:
-          parsed.quota_warning_threshold ?? DEFAULT_QUOTA_WARNING_THRESHOLD,
+        quota_warning_threshold: quota,
         notification_email: parsed.notification_email ?? '',
         webhook_url: parsed.webhook_url ?? '',
         webhook_secret: parsed.webhook_secret ?? '',
@@ -111,10 +126,16 @@ export function NotificationTab({ profile, onUpdate }: NotificationTabProps) {
         upstream_model_update_notify_enabled:
           parsed.upstream_model_update_notify_enabled || false,
       })
+      setThresholdInput(formatThresholdInput(quotaUnitsToDollars(quota)))
     }
   }, [profile])
 
   const handleSave = async () => {
+    const threshold = settings.quota_warning_threshold ?? 0
+    if (threshold <= 0) {
+      toast.error(t('Enter threshold'))
+      return
+    }
     try {
       setLoading(true)
       const response = await updateUserSettings(settings)
@@ -125,7 +146,7 @@ export function NotificationTab({ profile, onUpdate }: NotificationTabProps) {
       } else {
         toast.error(response.message || t('Failed to update settings'))
       }
-    } catch (_error) {
+    } catch {
       toast.error(t('Failed to update settings'))
     } finally {
       setLoading(false)
@@ -143,8 +164,9 @@ export function NotificationTab({ profile, onUpdate }: NotificationTabProps) {
           value={[notifyType]}
           onValueChange={(value) => {
             const nextValue = value.find((item) => item !== notifyType)
-            if (nextValue)
+            if (nextValue) {
               updateField('notify_type', normalizeNotifyType(nextValue))
+            }
           }}
           aria-label={t('Notification Method')}
           variant='outline'
@@ -173,18 +195,29 @@ export function NotificationTab({ profile, onUpdate }: NotificationTabProps) {
       {/* Warning Threshold */}
       <div className='space-y-1.5'>
         <Label htmlFor='threshold'>{t('Quota Warning Threshold')}</Label>
-        <Input
-          id='threshold'
-          type='number'
-          className='h-9'
-          value={settings.quota_warning_threshold}
-          onChange={(e) =>
-            updateField('quota_warning_threshold', Number(e.target.value))
-          }
-          placeholder={t('Enter threshold')}
-        />
+        <div className='flex items-center gap-2'>
+          <Input
+            id='threshold'
+            type='number'
+            className='h-9'
+            min='0'
+            step='0.01'
+            value={thresholdInput}
+            onChange={(e) => {
+              const value = e.target.value
+              setThresholdInput(value)
+              const quota = parseQuotaFromDollars(Number(value))
+              updateField('quota_warning_threshold', quota > 0 ? quota : 0)
+            }}
+            placeholder={t('Enter threshold')}
+          />
+          <span className='text-muted-foreground text-xs'>
+            {getCurrencyLabel()}
+          </span>
+        </div>
         <p className='text-muted-foreground text-xs'>
           {t('Get notified when balance falls below this value')}
+          {`（${getCurrencyLabel()}）`}
         </p>
       </div>
 
