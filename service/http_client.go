@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
 	"net"
 	"net/http"
@@ -35,10 +36,16 @@ func checkRedirect(req *http.Request, via []*http.Request) error {
 
 func InitHttpClient() {
 	transport := &http.Transport{
+		// 2026-12-04: disable HTTP/2 for upstream relays.
+		// aiping's h2 endpoint throttles large request-body uploads on a single
+		// multiplexed connection (observed ~25-110KB/s vs line rate over h1),
+		// causing 20-44s TTFB under 5-way concurrent large prompts
+		// (vip-deploy/vip-delay/vip.md run 21). NOTE: ForceAttemptHTTP2=false
+		// alone does NOT disable h2; an empty TLSNextProto map does.
+		TLSNextProto: map[string]func(string, *tls.Conn) http.RoundTripper{},
 		MaxIdleConns:        common.RelayMaxIdleConns,
 		MaxIdleConnsPerHost: common.RelayMaxIdleConnsPerHost,
 		IdleConnTimeout:     time.Duration(common.RelayIdleConnTimeout) * time.Second,
-		ForceAttemptHTTP2:   true,
 		Proxy:               http.ProxyFromEnvironment, // Support HTTP_PROXY, HTTPS_PROXY, NO_PROXY env vars
 	}
 	if common.TLSInsecureSkipVerify {
