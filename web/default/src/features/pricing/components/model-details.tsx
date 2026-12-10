@@ -75,6 +75,7 @@ import { getAvailableGroups, isTokenBasedModel } from '../lib/model-helpers'
 import { formatFixedPrice, formatGroupPrice } from '../lib/price'
 import type {
   ModelCapability,
+  ModelRateLimit,
   PriceType,
   PricingModel,
   TokenUnit,
@@ -1170,6 +1171,7 @@ export interface ModelDetailsContentProps {
   usdExchangeRate: number
   tokenUnit: TokenUnit
   showRechargePrice?: boolean
+  modelRateLimit?: ModelRateLimit
 }
 
 export function ModelDetailsContent(props: ModelDetailsContentProps) {
@@ -1257,6 +1259,8 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
           <ModelDetailsApi
             model={props.model}
             endpointMap={props.endpointMap}
+            showGroup={showGroup}
+            modelRateLimit={props.modelRateLimit}
           />
         </TabsContent>
       </Tabs>
@@ -1309,6 +1313,7 @@ export function ModelDetails() {
     usableGroup,
     endpointMap,
     autoGroups,
+    modelRateLimit,
     isLoading,
     priceRate,
     usdExchangeRate,
@@ -1387,6 +1392,7 @@ export function ModelDetails() {
           groupRatio={groupRatio || {}}
           usableGroup={usableGroup || {}}
           autoGroups={autoGroups || []}
+          modelRateLimit={modelRateLimit}
           priceRate={priceRate ?? 1}
           usdExchangeRate={usdExchangeRate ?? 1}
           tokenUnit={tokenUnit}

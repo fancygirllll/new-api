@@ -88,6 +88,12 @@ export type ModelCapability =
   | 'caching'
   | 'embeddings'
 
+export type ModelRateLimit = {
+  enabled: boolean
+  duration_minutes: number
+  groups: Record<string, { total: number; success: number }>
+}
+
 export type PricingData = {
   success: boolean
   message?: string
@@ -97,6 +103,7 @@ export type PricingData = {
   usable_group: Record<string, { desc: string; ratio: number }>
   supported_endpoint: Record<string, string>
   auto_groups: string[]
+  model_rate_limit?: ModelRateLimit
 }
 
 export type TokenUnit = 'M' | 'K'

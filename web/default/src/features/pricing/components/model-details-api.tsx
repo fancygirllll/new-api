@@ -41,13 +41,11 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useStatus } from '@/hooks/use-status'
 
 import {
-  buildRateLimits,
   buildSupportedParameters,
-  formatRateLimit,
   type SupportedParameter,
 } from '../lib/mock-stats'
 import { replaceModelInPath } from '../lib/model-helpers'
-import type { PricingModel } from '../types'
+import type { ModelRateLimit, PricingModel } from '../types'
 
 // ---------------------------------------------------------------------------
 // Code-sample registry
@@ -665,11 +663,25 @@ function ParamRangeCell(props: { param: SupportedParameter }) {
 // Rate-limits table
 // ---------------------------------------------------------------------------
 
-function RateLimitsSection(props: { model: PricingModel }) {
+function RateLimitsSection(props: {
+  showGroup: boolean
+  modelRateLimit?: ModelRateLimit
+}) {
   const { t } = useTranslation()
-  const limits = useMemo(() => buildRateLimits(props.model), [props.model])
+  const limits = props.modelRateLimit
 
-  if (limits.length === 0) return null
+  const rows = useMemo(() => {
+    if (!limits?.enabled) return []
+    return Object.entries(limits.groups)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([group, value]) => ({
+        group,
+        total: value.total,
+        success: value.success,
+      }))
+  }, [limits])
+
+  if (rows.length === 0) return null
 
   return (
     <section>
@@ -677,43 +689,42 @@ function RateLimitsSection(props: { model: PricingModel }) {
       <StaticDataTable
         className={tableStyles.sectionContainer}
         headerRowClassName={tableStyles.mutedHeaderRow}
-        data={limits}
-        getRowKey={(limit) => limit.group}
+        data={rows}
+        getRowKey={(row) => row.group}
         getRowClassName={() => 'hover:bg-muted/20'}
         columns={[
+          ...(props.showGroup
+            ? [
+                {
+                  id: 'group',
+                  header: t('Group'),
+                  className: 'h-9',
+                  cellClassName: 'py-2 font-mono',
+                  cell: (row: (typeof rows)[number]) => row.group,
+                },
+              ]
+            : []),
           {
-            id: 'group',
-            header: t('Group'),
-            className: 'h-9',
-            cellClassName: 'py-2 font-mono',
-            cell: (limit) => limit.group,
-          },
-          {
-            id: 'rpm',
-            header: 'RPM',
+            id: 'total',
+            header: t('Total requests'),
             className: 'h-9 text-right',
             cellClassName: tableStyles.topNumericCell,
-            cell: (limit) => formatRateLimit(limit.rpm),
+            cell: (row: (typeof rows)[number]) =>
+              row.total === 0 ? t('Unlimited') : row.total.toLocaleString(),
           },
           {
-            id: 'tpm',
-            header: 'TPM',
+            id: 'success',
+            header: t('Successful requests'),
             className: 'h-9 text-right',
             cellClassName: tableStyles.topNumericCell,
-            cell: (limit) => formatRateLimit(limit.tpm),
-          },
-          {
-            id: 'rpd',
-            header: 'RPD',
-            className: 'h-9 text-right',
-            cellClassName: tableStyles.topNumericCell,
-            cell: (limit) => formatRateLimit(limit.rpd),
+            cell: (row: (typeof rows)[number]) => row.success.toLocaleString(),
           },
         ]}
       />
       <p className='text-muted-foreground mt-2 text-[11px] leading-relaxed'>
         {t(
-          'RPM = requests per minute, TPM = tokens per minute, RPD = requests per day. Limits apply per token group.'
+          'Limits apply per user in {{minutes}}-minute windows. Total requests include failed ones; — means unlimited.',
+          { minutes: limits?.duration_minutes }
         )}
       </p>
     </section>
@@ -761,13 +772,18 @@ function AuthSection() {
 export function ModelDetailsApi(props: {
   model: PricingModel
   endpointMap: Record<string, { path?: string; method?: string }>
+  showGroup: boolean
+  modelRateLimit?: ModelRateLimit
 }) {
   return (
     <div className='space-y-6'>
       <CodeSamplesSection model={props.model} endpointMap={props.endpointMap} />
       <AuthSection />
       <SupportedParametersSection model={props.model} />
-      <RateLimitsSection model={props.model} />
+      <RateLimitsSection
+        showGroup={props.showGroup}
+        modelRateLimit={props.modelRateLimit}
+      />
     </div>
   )
 }

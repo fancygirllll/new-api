@@ -49,6 +49,7 @@ export function Pricing() {
     usableGroup,
     endpointMap,
     autoGroups,
+    modelRateLimit,
     isLoading,
     priceRate,
     usdExchangeRate,
@@ -278,6 +279,7 @@ export function Pricing() {
                 >) || {}
               }
               autoGroups={autoGroups || []}
+              modelRateLimit={modelRateLimit}
               priceRate={priceRate ?? 1}
               usdExchangeRate={usdExchangeRate ?? 1}
               tokenUnit={tokenUnit}

@@ -4,6 +4,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 
 	"github.com/gin-gonic/gin"
@@ -31,6 +32,30 @@ func filterPricingByUsableGroups(pricing []model.Pricing, usableGroup map[string
 		}
 	}
 	return filtered
+}
+
+func buildModelRateLimit(usableGroup map[string]string) gin.H {
+	groups := make(map[string]gin.H, len(usableGroup))
+	for group := range usableGroup {
+		if group == "" || group == "auto" {
+			continue
+		}
+		totalCount := setting.ModelRequestRateLimitCount
+		successCount := setting.ModelRequestRateLimitSuccessCount
+		if groupTotalCount, groupSuccessCount, found := setting.GetGroupRateLimit(group); found {
+			totalCount = groupTotalCount
+			successCount = groupSuccessCount
+		}
+		groups[group] = gin.H{
+			"total":   totalCount,
+			"success": successCount,
+		}
+	}
+	return gin.H{
+		"enabled":          setting.ModelRequestRateLimitEnabled,
+		"duration_minutes": setting.ModelRequestRateLimitDurationMinutes,
+		"groups":           groups,
+	}
 }
 
 func GetPricing(c *gin.Context) {
@@ -72,6 +97,7 @@ func GetPricing(c *gin.Context) {
 		"usable_group":       usableGroup,
 		"supported_endpoint": model.GetSupportedEndpointMap(),
 		"auto_groups":        service.GetUserAutoGroup(group),
+		"model_rate_limit":   buildModelRateLimit(usableGroup),
 		"pricing_version":    "a42d372ccf0b5dd13ecf71203521f9d2",
 	})
 }
