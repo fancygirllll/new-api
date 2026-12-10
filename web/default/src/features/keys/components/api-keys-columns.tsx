@@ -49,29 +49,83 @@ function getQuotaProgressColor(percentage: number): string {
   return '[&_[data-slot=progress-indicator]]:bg-emerald-500'
 }
 
-function useGroupRatios(): Record<string, number> {
+function useGroupRatios(): {
+  ratios: Record<string, number>
+  selectableCount: number
+} {
   const { data } = useQuery({
     queryKey: ['user-groups'],
     queryFn: getUserGroups,
     staleTime: 0,
     select: (res) => {
-      if (!res.success || !res.data) return {}
+      if (!res.success || !res.data) {
+        return { ratios: {}, selectableCount: 0 }
+      }
       const ratios: Record<string, number> = {}
       for (const [group, info] of Object.entries(res.data)) {
         if (typeof info.ratio === 'number') {
           ratios[group] = info.ratio
         }
       }
-      return ratios
+      const selectableCount = Object.keys(res.data).filter(
+        (group) => group !== 'auto'
+      ).length
+      return { ratios, selectableCount }
     },
   })
 
-  return data ?? {}
+  return data ?? { ratios: {}, selectableCount: 0 }
 }
 
 export function useApiKeysColumns(): ColumnDef<ApiKey>[] {
   const { t } = useTranslation()
-  const groupRatios = useGroupRatios()
+  const { ratios: groupRatios, selectableCount } = useGroupRatios()
+
+  const groupColumn: ColumnDef<ApiKey> = {
+    accessorKey: 'group',
+    header: t('Group'),
+    cell: ({ row }) => {
+      const apiKey = row.original
+      const group = row.getValue('group') as string
+      const ratio = group && group !== 'auto' ? groupRatios[group] : undefined
+
+      if (group === 'auto') {
+        return (
+          <Tooltip>
+            <TooltipTrigger render={<BadgeCell className='gap-1.5 text-xs' />}>
+              <GroupBadge group='auto' />
+              {apiKey.cross_group_retry && (
+                <StatusBadge
+                  label={t('Cross-group')}
+                  variant='info'
+                  copyable={false}
+                />
+              )}
+            </TooltipTrigger>
+            <TooltipContent>
+              <span className='text-xs'>
+                {t(
+                  'Automatically selects the best available group with circuit breaker mechanism'
+                )}
+              </span>
+            </TooltipContent>
+          </Tooltip>
+        )
+      }
+      return (
+        <TruncatedCell
+          className='-ml-1.5'
+          tooltipContent={group || '-'}
+          tooltipClassName='break-all'
+        >
+          <GroupBadge group={group} ratio={ratio} />
+        </TruncatedCell>
+      )
+    },
+    size: 160,
+    meta: { mobileHidden: true },
+  }
+
   return [
     {
       id: 'select',
@@ -189,52 +243,7 @@ export function useApiKeysColumns(): ColumnDef<ApiKey>[] {
       },
       size: 170,
     },
-    {
-      accessorKey: 'group',
-      header: t('Group'),
-      cell: ({ row }) => {
-        const apiKey = row.original
-        const group = row.getValue('group') as string
-        const ratio = group && group !== 'auto' ? groupRatios[group] : undefined
-
-        if (group === 'auto') {
-          return (
-            <Tooltip>
-              <TooltipTrigger
-                render={<BadgeCell className='gap-1.5 text-xs' />}
-              >
-                <GroupBadge group='auto' />
-                {apiKey.cross_group_retry && (
-                  <StatusBadge
-                    label={t('Cross-group')}
-                    variant='info'
-                    copyable={false}
-                  />
-                )}
-              </TooltipTrigger>
-              <TooltipContent>
-                <span className='text-xs'>
-                  {t(
-                    'Automatically selects the best available group with circuit breaker mechanism'
-                  )}
-                </span>
-              </TooltipContent>
-            </Tooltip>
-          )
-        }
-        return (
-          <TruncatedCell
-            className='-ml-1.5'
-            tooltipContent={group || '-'}
-            tooltipClassName='break-all'
-          >
-            <GroupBadge group={group} ratio={ratio} />
-          </TruncatedCell>
-        )
-      },
-      size: 160,
-      meta: { mobileHidden: true },
-    },
+    ...(selectableCount > 1 ? [groupColumn] : []),
     {
       id: 'model_limits',
       accessorKey: 'model_limits',
