@@ -58,7 +58,11 @@ import {
 import { getLobeIcon } from '@/lib/lobe-icon'
 import { cn } from '@/lib/utils'
 
-import { DEFAULT_TOKEN_UNIT, QUOTA_TYPE_VALUES } from '../constants'
+import {
+  DEFAULT_TOKEN_UNIT,
+  EXCLUDED_GROUPS,
+  QUOTA_TYPE_VALUES,
+} from '../constants'
 import { usePricingData } from '../hooks/use-pricing-data'
 import {
   getDynamicPriceEntries,
@@ -441,7 +445,10 @@ function ModelBackendSignalsSection(props: { model: PricingModel }) {
   )
 }
 
-function ModelBackendProviderSection(props: { model: PricingModel }) {
+function ModelBackendProviderSection(props: {
+  model: PricingModel
+  showGroup: boolean
+}) {
   const { t } = useTranslation()
   const model = props.model
   const groups = normalizeCatalogItems(model.enable_groups)
@@ -467,7 +474,7 @@ function ModelBackendProviderSection(props: { model: PricingModel }) {
     </CatalogInfoCell>
   )
 
-  if (groups.length > 0) {
+  if (props.showGroup && groups.length > 0) {
     cells.push(
       <CatalogInfoCell key='groups' label={t('Groups')}>
         <CatalogPillList items={groups} />
@@ -511,12 +518,18 @@ function ModelBackendProviderSection(props: { model: PricingModel }) {
   )
 }
 
-function ModelBackendDetailsSection(props: { model: PricingModel }) {
+function ModelBackendDetailsSection(props: {
+  model: PricingModel
+  showGroup: boolean
+}) {
   return (
     <>
       <ModelBackendQuickStats model={props.model} />
       <ModelBackendSignalsSection model={props.model} />
-      <ModelBackendProviderSection model={props.model} />
+      <ModelBackendProviderSection
+        model={props.model}
+        showGroup={props.showGroup}
+      />
     </>
   )
 }
@@ -592,18 +605,20 @@ function PriceSection(props: {
   usdExchangeRate: number
   tokenUnit: TokenUnit
   showRechargePrice: boolean
+  groupRatioMultiplier?: number
 }) {
   const { t } = useTranslation()
   const isTokenBased = isTokenBasedModel(props.model)
   const tokenUnitLabel = props.tokenUnit === 'K' ? '1K' : '1M'
   const baseGroupKey = '_base'
-  const baseGroupRatioMap = { [baseGroupKey]: 1 }
+  const groupRatioMultiplier = props.groupRatioMultiplier ?? 1
+  const baseGroupRatioMap = { [baseGroupKey]: groupRatioMultiplier }
   const dynamicSummary = getDynamicPricingSummary(props.model, {
     tokenUnit: props.tokenUnit,
     showRechargePrice: props.showRechargePrice,
     priceRate: props.priceRate,
     usdExchangeRate: props.usdExchangeRate,
-    groupRatioMultiplier: 1,
+    groupRatioMultiplier,
   })
 
   const primaryPriceTypes: { label: string; type: PriceType }[] = [
@@ -878,6 +893,7 @@ function GroupPricingSection(props: {
   usdExchangeRate: number
   tokenUnit: TokenUnit
   showRechargePrice?: boolean
+  showGroup: boolean
 }) {
   const { t } = useTranslation()
   const showRechargePrice = props.showRechargePrice ?? false
@@ -907,6 +923,10 @@ function GroupPricingSection(props: {
       types.push({ label: t('Audio Out'), type: 'audio_output' })
     return types
   }, [props.model, t])
+
+  if (!props.showGroup && availableGroups.length === 1) {
+    return null
+  }
 
   if (availableGroups.length === 0) {
     return (
@@ -1160,6 +1180,19 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
     props.model.billing_mode === 'tiered_expr' &&
     Boolean(props.model.billing_expr)
 
+  const modelGroups = Array.isArray(props.model.enable_groups)
+    ? props.model.enable_groups
+    : []
+  const selectableGroups = Object.keys(props.usableGroup || {}).filter(
+    (group) => !EXCLUDED_GROUPS.includes(group)
+  )
+  const showGroup = selectableGroups.length > 1
+  const singleGroupRatio =
+    selectableGroups.length === 1 &&
+    modelGroups.includes(selectableGroups[0])
+      ? (props.groupRatio[selectableGroups[0]] ?? 1)
+      : 1
+
   return (
     <div className='@container/details space-y-4'>
       <ModelHeader model={props.model} />
@@ -1192,6 +1225,7 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
               usdExchangeRate={props.usdExchangeRate}
               tokenUnit={props.tokenUnit}
               showRechargePrice={showRechargePrice}
+              groupRatioMultiplier={singleGroupRatio}
             />
             {isDynamic && (
               <DynamicPricingBreakdown billingExpr={props.model.billing_expr} />
@@ -1205,10 +1239,14 @@ export function ModelDetailsContent(props: ModelDetailsContentProps) {
               usdExchangeRate={props.usdExchangeRate}
               tokenUnit={props.tokenUnit}
               showRechargePrice={showRechargePrice}
+              showGroup={showGroup}
             />
           </section>
 
-          <ModelBackendDetailsSection model={props.model} />
+          <ModelBackendDetailsSection
+            model={props.model}
+            showGroup={showGroup}
+          />
         </TabsContent>
 
         <TabsContent value='performance' className='outline-none'>

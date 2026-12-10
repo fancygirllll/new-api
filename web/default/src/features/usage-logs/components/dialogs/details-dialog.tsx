@@ -147,6 +147,7 @@ function BillingBreakdown(props: {
   log: UsageLog
   other: LogOtherData
   isAdmin: boolean
+  showGroup?: boolean
 }) {
   const { t } = useTranslation()
   const { log, other, isAdmin } = props
@@ -211,7 +212,11 @@ function BillingBreakdown(props: {
   const userGR = other.user_group_ratio
   const isUserGR = userGR != null && Number.isFinite(userGR) && userGR !== -1
   const effectiveGR = isUserGR ? userGR : other.group_ratio
-  if (effectiveGR != null && Number.isFinite(effectiveGR)) {
+  if (
+    (props.showGroup !== false || isUserGR) &&
+    effectiveGR != null &&
+    Number.isFinite(effectiveGR)
+  ) {
     rows.push({
       label: isUserGR ? t('User Exclusive Ratio') : t('Group Ratio'),
       value: `${formatRatio(effectiveGR)}x`,
@@ -404,6 +409,7 @@ interface DetailsDialogProps {
   isAdmin: boolean
   open: boolean
   onOpenChange: (open: boolean) => void
+  showGroup?: boolean
 }
 
 export function DetailsDialog(props: DetailsDialogProps) {
@@ -606,7 +612,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
             <DetailRow label={t('Token')} value={props.log.token_name} mono />
           )}
 
-          {(props.log.group || other?.group) && (
+          {props.showGroup !== false && (props.log.group || other?.group) && (
             <DetailRow
               label={t('Group')}
               value={props.log.group || other?.group || ''}
@@ -961,6 +967,7 @@ export function DetailsDialog(props: DetailsDialogProps) {
             log={props.log}
             other={other}
             isAdmin={props.isAdmin}
+            showGroup={props.showGroup}
           />
         )}
 

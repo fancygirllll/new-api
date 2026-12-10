@@ -97,6 +97,15 @@ function getGroupRatioText(other: LogOtherData | null): string | null {
   return null
 }
 
+function hasUserExclusiveRatio(other: LogOtherData | null): boolean {
+  const userGroupRatio = other?.user_group_ratio
+  return (
+    userGroupRatio != null &&
+    Number.isFinite(userGroupRatio) &&
+    userGroupRatio !== -1
+  )
+}
+
 function splitQuotaDisplay(value: string): { prefix: string; amount: string } {
   const match = value.match(/^([^0-9+\-.,\s]+)(.+)$/)
   if (!match) return { prefix: '', amount: value }
@@ -106,7 +115,8 @@ function splitQuotaDisplay(value: string): { prefix: string; amount: string } {
 function buildDetailSegments(
   log: UsageLog,
   other: LogOtherData | null,
-  t: (key: string, opts?: Record<string, unknown>) => string
+  t: (key: string, opts?: Record<string, unknown>) => string,
+  showGroup = true
 ): DetailSegment[] {
   // Audit (type=3) and login (type=7) logs: render localized content from the
   // structured op descriptor instead of the raw (English-fallback) content.
@@ -256,7 +266,11 @@ function buildDetailSegments(
         ? t('User Exclusive Ratio')
         : t('Group Ratio')
 
-      if (effectiveRatio != null && Number.isFinite(effectiveRatio)) {
+      if (
+        (showGroup || isUserGroup) &&
+        effectiveRatio != null &&
+        Number.isFinite(effectiveRatio)
+      ) {
         segments.push({
           text: `${ratioLabel} ${formatRatioCompact(effectiveRatio)}x`,
         })
@@ -274,7 +288,10 @@ function buildDetailSegments(
   return segments
 }
 
-export function useCommonLogsColumns(isAdmin: boolean): ColumnDef<UsageLog>[] {
+export function useCommonLogsColumns(
+  isAdmin: boolean,
+  showGroup = true
+): ColumnDef<UsageLog>[] {
   const { t } = useTranslation()
   const columns: ColumnDef<UsageLog>[] = [
     {
@@ -544,10 +561,14 @@ export function useCommonLogsColumns(isAdmin: boolean): ColumnDef<UsageLog>[] {
 
       const metaParts: string[] = []
       const groupRatioText = getGroupRatioText(other)
-      if (group) {
-        metaParts.push(sensitiveVisible ? group : '••••')
+      if (showGroup) {
+        if (group) {
+          metaParts.push(sensitiveVisible ? group : '••••')
+        }
+        if (groupRatioText) metaParts.push(groupRatioText)
+      } else if (hasUserExclusiveRatio(other) && groupRatioText) {
+        metaParts.push(groupRatioText)
       }
-      if (groupRatioText) metaParts.push(groupRatioText)
 
       return (
         <div className='flex max-w-[200px] flex-col gap-0.5'>
@@ -817,7 +838,7 @@ export function useCommonLogsColumns(isAdmin: boolean): ColumnDef<UsageLog>[] {
         const log = row.original
         const other = parseLogOther(log.other)
 
-        const segments = buildDetailSegments(log, other, t)
+        const segments = buildDetailSegments(log, other, t, showGroup)
         const primary = segments[0]
         const hasMore = segments.length > 1
 
@@ -860,6 +881,7 @@ export function useCommonLogsColumns(isAdmin: boolean): ColumnDef<UsageLog>[] {
               isAdmin={isAdmin}
               open={dialogOpen}
               onOpenChange={setDialogOpen}
+              showGroup={showGroup}
             />
           </>
         )

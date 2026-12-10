@@ -38,6 +38,7 @@ export interface PricingTableProps {
   usdExchangeRate?: number
   tokenUnit?: TokenUnit
   showRechargePrice?: boolean
+  showGroup?: boolean
   onModelClick?: (modelName: string) => void
 }
 
@@ -63,6 +64,7 @@ export function PricingTable(props: PricingTableProps) {
     priceRate,
     usdExchangeRate,
     showRechargePrice,
+    showGroup: props.showGroup,
   })
 
   const { table } = useDataTable({

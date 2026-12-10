@@ -21,6 +21,8 @@ For commercial licensing, please contact support@quantumnous.com
  */
 import type { ColumnDef } from '@tanstack/react-table'
 
+import { useSelectableGroups } from '@/hooks/use-selectable-groups'
+
 import { useCommonLogsColumns } from '../components/columns/common-logs-columns'
 import { useDrawingLogsColumns } from '../components/columns/drawing-logs-columns'
 import { useTaskLogsColumns } from '../components/columns/task-logs-columns'
@@ -35,7 +37,8 @@ export function useColumnsByCategory(
   isAdmin: boolean
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): ColumnDef<any>[] {
-  const commonColumns = useCommonLogsColumns(isAdmin)
+  const { showGroup } = useSelectableGroups()
+  const commonColumns = useCommonLogsColumns(isAdmin, showGroup)
   const drawingColumns = useDrawingLogsColumns(isAdmin)
   const taskColumns = useTaskLogsColumns(isAdmin)
 

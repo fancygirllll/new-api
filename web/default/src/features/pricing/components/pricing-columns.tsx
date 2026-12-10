@@ -51,6 +51,7 @@ export interface PricingColumnsOptions {
   priceRate?: number
   usdExchangeRate?: number
   showRechargePrice?: boolean
+  showGroup?: boolean
 }
 
 export function usePricingColumns(
@@ -62,9 +63,28 @@ export function usePricingColumns(
     priceRate = 1,
     usdExchangeRate = 1,
     showRechargePrice = false,
+    showGroup = true,
   } = options
 
   const tokenUnitLabel = tokenUnit === 'K' ? '1K' : '1M'
+
+  const groupColumn: ColumnDef<PricingModel> = {
+    accessorKey: 'enable_groups',
+    header: t('Groups'),
+    cell: ({ row }) => {
+      const groups = row.original.enable_groups || []
+      return (
+        <BadgeListCell
+          items={groups.map((group) => (
+            <GroupBadge key={group} group={group} size='sm' />
+          ))}
+          tooltipClassName='max-w-[280px] p-2'
+        />
+      )
+    },
+    size: 130,
+    enableSorting: false,
+  }
 
   return [
     // Model column
@@ -386,23 +406,6 @@ export function usePricingColumns(
       enableSorting: false,
     },
 
-    // Enable Groups column
-    {
-      accessorKey: 'enable_groups',
-      header: t('Groups'),
-      cell: ({ row }) => {
-        const groups = row.original.enable_groups || []
-        return (
-          <BadgeListCell
-            items={groups.map((group) => (
-              <GroupBadge key={group} group={group} size='sm' />
-            ))}
-            tooltipClassName='max-w-[280px] p-2'
-          />
-        )
-      },
-      size: 130,
-      enableSorting: false,
-    },
+    ...(showGroup ? [groupColumn] : []),
   ]
 }

@@ -105,6 +105,8 @@ export function Pricing() {
     [usableGroup]
   )
 
+  const showGroup = availableGroups.length > 1
+
   const handleClearAll = useCallback(() => {
     clearFilters()
     clearSearch()
@@ -130,6 +132,7 @@ export function Pricing() {
           usdExchangeRate={usdExchangeRate}
           tokenUnit={tokenUnit}
           showRechargePrice={showRechargePrice}
+          showGroup={showGroup}
         />
       )
     }
@@ -141,6 +144,7 @@ export function Pricing() {
         usdExchangeRate={usdExchangeRate}
         tokenUnit={tokenUnit}
         showRechargePrice={showRechargePrice}
+        showGroup={showGroup}
         onModelClick={handleModelClick}
       />
     )
@@ -213,7 +217,7 @@ export function Pricing() {
               onGroupChange={setGroupFilter}
               onTagChange={setTagFilter}
               vendors={vendors || []}
-              groups={availableGroups}
+              groups={showGroup ? availableGroups : []}
               groupRatios={groupRatio}
               tags={availableTags}
               models={models || []}
@@ -245,7 +249,7 @@ export function Pricing() {
                 onGroupChange={setGroupFilter}
                 onTagChange={setTagFilter}
                 vendors={vendors || []}
-                groups={availableGroups}
+                groups={showGroup ? availableGroups : []}
                 groupRatios={groupRatio}
                 tags={availableTags}
                 models={models || []}
