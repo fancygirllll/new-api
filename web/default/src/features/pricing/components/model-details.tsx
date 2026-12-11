@@ -256,9 +256,18 @@ function CatalogTextValue(props: { children: React.ReactNode }) {
   )
 }
 
-function CatalogInfoCell(props: { label: string; children: React.ReactNode }) {
+function CatalogInfoCell(props: {
+  label: string
+  children: React.ReactNode
+  className?: string
+}) {
   return (
-    <div className='bg-card flex min-w-0 flex-col gap-1 px-3 py-2.5'>
+    <div
+      className={cn(
+        'bg-card flex min-w-0 flex-col gap-1 px-3 py-2.5',
+        props.className
+      )}
+    >
       <span className='text-muted-foreground text-[10px] font-medium tracking-wider uppercase'>
         {props.label}
       </span>
@@ -455,65 +464,85 @@ function ModelBackendProviderSection(props: {
   const groups = normalizeCatalogItems(model.enable_groups)
   const endpoints = normalizeCatalogItems(model.supported_endpoint_types)
   const tags = parseTags(model.tags)
-  const cells: React.ReactNode[] = []
+  const cells: { key: string; label: string; content: React.ReactNode }[] = []
 
   if (model.vendor_name) {
-    cells.push(
-      <CatalogInfoCell key='provider' label={t('Provider')}>
-        <CatalogTextValue>{model.vendor_name}</CatalogTextValue>
-      </CatalogInfoCell>
-    )
+    cells.push({
+      key: 'provider',
+      label: t('Provider'),
+      content: <CatalogTextValue>{model.vendor_name}</CatalogTextValue>,
+    })
   }
 
-  cells.push(
-    <CatalogInfoCell key='type' label={t('Type')}>
+  cells.push({
+    key: 'type',
+    label: t('Type'),
+    content: (
       <CatalogTextValue>
         {model.quota_type === QUOTA_TYPE_VALUES.TOKEN
           ? t('Token-based')
           : t('Per Request')}
       </CatalogTextValue>
-    </CatalogInfoCell>
-  )
+    ),
+  })
 
   if (props.showGroup && groups.length > 0) {
-    cells.push(
-      <CatalogInfoCell key='groups' label={t('Groups')}>
-        <CatalogPillList items={groups} />
-      </CatalogInfoCell>
-    )
+    cells.push({
+      key: 'groups',
+      label: t('Groups'),
+      content: <CatalogPillList items={groups} />,
+    })
   }
 
   if (endpoints.length > 0) {
-    cells.push(
-      <CatalogInfoCell key='endpoints' label={t('Endpoints')}>
-        <CatalogPillList items={endpoints} />
-      </CatalogInfoCell>
-    )
+    cells.push({
+      key: 'endpoints',
+      label: t('Endpoints'),
+      content: <CatalogPillList items={endpoints} />,
+    })
   }
 
   if (tags.length > 0) {
-    cells.push(
-      <CatalogInfoCell key='tags' label={t('Tags')}>
-        <CatalogPillList items={tags} />
-      </CatalogInfoCell>
-    )
+    cells.push({
+      key: 'tags',
+      label: t('Tags'),
+      content: <CatalogPillList items={tags} />,
+    })
   }
 
   if (model.parameter_count) {
-    cells.push(
-      <CatalogInfoCell key='parameters' label={t('Parameters')}>
+    cells.push({
+      key: 'parameters',
+      label: t('Parameters'),
+      content: (
         <CatalogTextValue>{model.parameter_count}</CatalogTextValue>
-      </CatalogInfoCell>
-    )
+      ),
+    })
   }
 
   if (cells.length === 0) return null
+
+  // Keep the 2-column grid whole: with an odd cell count the last cell spans
+  // both columns instead of leaving an empty slot exposed by the gap borders.
+  const hasOddCells = cells.length % 2 === 1
 
   return (
     <section>
       <SectionTitle>{t('Model')}</SectionTitle>
       <div className='border-border/60 bg-border/60 grid grid-cols-1 gap-px overflow-hidden rounded-lg border sm:grid-cols-2'>
-        {cells}
+        {cells.map((cell, index) => (
+          <CatalogInfoCell
+            key={cell.key}
+            label={cell.label}
+            className={
+              hasOddCells && index === cells.length - 1
+                ? 'sm:col-span-2'
+                : undefined
+            }
+          >
+            {cell.content}
+          </CatalogInfoCell>
+        ))}
       </div>
     </section>
   )
