@@ -161,7 +161,10 @@ function average(
   )
 }
 
-export function ModelDetailsPerformance(props: { model: PricingModel }) {
+export function ModelDetailsPerformance(props: {
+  model: PricingModel
+  showGroup: boolean
+}) {
   const { t } = useTranslation()
   const metricsQuery = useQuery({
     queryKey: ['perf-metrics', props.model.model_name],
@@ -251,7 +254,9 @@ export function ModelDetailsPerformance(props: { model: PricingModel }) {
       <section>
         <SectionHeader
           icon={HeartPulse}
-          title={t('Per-group performance')}
+          title={
+            props.showGroup ? t('Per-group performance') : t('Performance')
+          }
           description={t('Average latency, TTFT, TPS, and success rate')}
         />
         <StaticDataTable
@@ -261,13 +266,19 @@ export function ModelDetailsPerformance(props: { model: PricingModel }) {
           data={performances}
           getRowKey={(perf) => perf.group}
           columns={[
-            {
-              id: 'group',
-              header: t('Group'),
-              className: tableStyles.compactHeaderCell,
-              cellClassName: tableStyles.compactCell,
-              cell: (perf) => <GroupBadge group={perf.group} size='sm' />,
-            },
+            ...(props.showGroup
+              ? [
+                  {
+                    id: 'group',
+                    header: t('Group'),
+                    className: tableStyles.compactHeaderCell,
+                    cellClassName: tableStyles.compactCell,
+                    cell: (perf: PerformanceRow) => (
+                      <GroupBadge group={perf.group} size='sm' />
+                    ),
+                  },
+                ]
+              : []),
             {
               id: 'tps',
               header: 'TPS',
